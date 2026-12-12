@@ -1,0 +1,11 @@
+// http hello-world: the smallest HTTP/1.1 server, answering every request with a short plain-text
+// body, at the port given, until it is killed. Its connection limit is raised above the largest
+// load the suite puts on it.
+import avin.io.IoError
+import avin.net.http
+import avin.net.http.Response
+
+main(args: Vector[string]) -> Result[unit, IoError]
+  val server = http.serve("127.0.0.1", args(0).toInt(), _ -> Response.text(200, "Hello, world!\n"), maxConnections = 4096)?
+  server.join()
+  Ok(())

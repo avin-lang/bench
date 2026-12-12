@@ -70,5 +70,15 @@ caffeinate -dimsu marshal submit --kind build --deadline 60m --label "avin-bench
 caffeinate -dimsu marshal submit --exclusive --quiet-load auto --deadline 150m --label "avin-bench timing" --dir . -- zsh scripts/run.zsh
 ```
 
+The concurrency suite (`concurrency/`, avin against Go; results at the end of RESULTS.md) runs the same way:
+
+```
+caffeinate -dimsu marshal submit --kind build --deadline 30m --label "bench concurrency build" --dir . -- zsh concurrency/scripts/build.zsh
+caffeinate -dimsu marshal submit --exclusive --quiet-load auto --deadline 90m --label "bench concurrency timing" --dir . -- zsh concurrency/scripts/run.zsh
+```
+
+`concurrency/scripts/run.zsh --langs avin` re-times avin alone against the saved Go numbers;
+`AVIN_BIN` (with `AVIN_ROOT`) builds with an avin other than the installed one.
+
 `run.zsh` times one warm-up and five runs per column (`BENCH_WARMUP`, `BENCH_RUNS`), keeping the raw
 hyperfine JSON in `results/raw-<date>/`.

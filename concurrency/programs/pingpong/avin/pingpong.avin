@@ -1,0 +1,19 @@
+// ping-pong: two lightweight threads hand a number back and forth over two rendezvous channels,
+// `rounds` times each way, so every hand-over is a switch and a wake.
+import avin.threads.{Channel, spawn}
+
+main(args: Vector[string])
+  val rounds = args(0).toInt()
+  val ping = Channel[int](0)
+  val pong = Channel[int](0)
+  val pinger = spawn(() ->
+    var total: long = 0
+    for i in 0 ..< rounds
+      ping.send(i)
+      total += long(pong.receive().get)
+    total)
+  val ponger = spawn(() ->
+    for _ in 0 ..< rounds
+      pong.send(ping.receive().get + 1))
+  ponger.join()
+  println(pinger.join())

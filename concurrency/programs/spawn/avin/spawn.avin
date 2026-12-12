@@ -1,0 +1,8 @@
+// spawn: starts `n` lightweight threads, each doing a trivial piece of work, then joins every one
+// and sums their results.
+import avin.threads.spawn
+
+main(args: Vector[string])
+  val n = args(0).toInt()
+  val threads = (0 ..< n).map(i -> spawn(() -> long(i) * 2)).toVector
+  println(threads.map(t -> t.join()).sum)

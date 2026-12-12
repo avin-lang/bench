@@ -1,0 +1,35 @@
+// fan-out/fan-in: a producer sends `jobs` numbers into a channel, `workers` lightweight threads each
+// take numbers from it, do a little arithmetic on each and send the result on, and a collector sums
+// the results.
+import avin.threads.{Channel, spawn}
+
+// About a microsecond of arithmetic: a thousand steps of a 64-bit linear congruential generator.
+work(seed: int) -> long
+  var x = long(seed)
+  for _ in 0 ..< 1000
+    x = x *% 6364136223846793005 +% 1442695040888963407
+  x & 65535
+
+main(args: Vector[string])
+  val jobs = args(0).toInt()
+  val workers = args(1).toInt()
+  val tasks = Channel[int](1024)
+  val results = Channel[long](1024)
+  val producer = spawn(() ->
+    for j in 0 ..< jobs
+      tasks.send(j)
+    tasks.close())
+  val crew = (0 ..< workers).map(_ -> spawn(() ->
+    for j in tasks
+      results.send(work(j)))).toVector
+  val closer = spawn(() ->
+    crew.foreach(w -> w.join())
+    results.close())
+  val collector = spawn(() ->
+    var sum: long = 0
+    for r in results
+      sum += r
+    sum)
+  producer.join()
+  closer.join()
+  println(collector.join())

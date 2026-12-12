@@ -1,0 +1,13 @@
+// mutex contention: `k` lightweight threads each add one to a shared counter `n` times, every
+// addition under the counter's mutex.
+import avin.threads.{Mutex, spawn}
+
+main(args: Vector[string])
+  val k = args(0).toInt()
+  val n = args(1).toInt()
+  val counter = Mutex[long](0)
+  val threads = (0 ..< k).map(_ -> spawn(() ->
+    for _ in 0 ..< n
+      counter.update(c -> c + 1))).toVector
+  threads.foreach(t -> t.join())
+  println(counter.get())

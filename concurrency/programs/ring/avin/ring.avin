@@ -1,0 +1,23 @@
+// ring: `n` lightweight threads in a ring, each joined to the next by a rendezvous channel, pass a
+// token that counts down from `hops`. The thread that receives it at zero reports its place.
+import avin.threads.{Channel, spawn}
+
+main(args: Vector[string])
+  val n = args(0).toInt()
+  val hops = args(1).toInt()
+  val links = (0 ..< n).map(_ -> Channel[int](0)).toVector
+  val done = Channel[int](1)
+  for k in 0 ..< n
+    val inbox = links(k)
+    val next = links((k + 1) % n)
+    spawn(() ->
+      var waiting = true
+      while waiting
+        val token = inbox.receive().get
+        if token == 0
+          done.send(k)
+          waiting = false
+        else
+          next.send(token - 1))
+  links(0).send(hops)
+  println(done.receive().get)
