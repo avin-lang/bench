@@ -29,12 +29,15 @@ HTTP_SECONDS=${BENCH_HTTP_SECONDS:-10}
 HTTP_CONNS=(${=${BENCH_HTTP_CONNS:-64 256 1024}})
 PORT=18931
 
-# The command line of one column: Go under GOMAXPROCS for its core count, avin as it is.
+# The command line of one column: Go under GOMAXPROCS for its core count, avin under AVIN_WORKERS
+# for its, and as it is, with neither set, at every core.
 command_of() {  # <program> <language> <cores>
   if [[ $2 == go ]]; then
     print -r -- "env GOMAXPROCS=$3 $(exe $1 $2) $ARGS[$1]"
+  elif [[ $3 == $ALL_CORES ]]; then
+    print -r -- "env -u AVIN_WORKERS $(exe $1 $2) $ARGS[$1]"
   else
-    print -r -- "$(exe $1 $2) $ARGS[$1]"
+    print -r -- "env AVIN_WORKERS=$3 $(exe $1 $2) $ARGS[$1]"
   fi
 }
 
@@ -43,9 +46,9 @@ column_of() {  # <language> <cores>
   if [[ $2 == $ALL_CORES ]]; then print -r -- $1; else print -r -- "$1@$2"; fi
 }
 
-# avin runs at every core only: it has no setting for its worker count.
+# The core counts a program runs at, the same for both languages.
 cores_of() {  # <program> <language>
-  if [[ $2 == avin ]]; then print -r -- $ALL_CORES; else print -r -- $CORES[$1]; fi
+  print -r -- $CORES[$1]
 }
 
 server_pid=0

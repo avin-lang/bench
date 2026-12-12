@@ -71,14 +71,15 @@ with open(os.path.join(results, f"concurrency-{stamp}.json"), "w") as f:
 
 lines = [f"# Concurrency run {stamp}", "", f"Load at start: `{summary['load_start']}`  ",
          f"Load at end: `{summary['load_end']}`", "",
-         "## Median wall time, seconds (`go@n` is Go under GOMAXPROCS=n)", "",
+         "## Median wall time, seconds (`go@n` is Go under GOMAXPROCS=n, `avin@n` avin under AVIN_WORKERS=n)", "",
          "| program | column | median | mean ± sd | user | system | avin ÷ go at the same cores |",
          "|---|---|---|---|---|---|---|"]
 for prog, cols in times.items():
     for col, t in cols.items():
         ratio = ""
-        if col == "avin" and "go" in cols:
-            ratio = f"{t['median'] / cols['go']['median']:.2f}"
+        other = "go" + col[4:]
+        if col.startswith("avin") and other in cols:
+            ratio = f"{t['median'] / cols[other]['median']:.2f}"
         sd = f"{t['stddev']:.3f}" if t["stddev"] is not None else "-"
         lines.append(f"| {prog} | {col} | {t['median']:.3f} | {t['mean']:.3f} ± {sd} | {t['user']:.3f} | {t['system']:.3f} | {ratio} |")
 lines += ["", "## Peak resident memory, MiB (median of 3, every core)", "", "| program | avin | go |", "|---|---|---|"]

@@ -78,7 +78,9 @@ caffeinate -dimsu marshal submit --exclusive --quiet-load auto --deadline 90m --
 ```
 
 `concurrency/scripts/run.zsh --langs avin` re-times avin alone against the saved Go numbers;
-`AVIN_BIN` (with `AVIN_ROOT`) builds with an avin other than the installed one.
+`AVIN_BIN` (with `AVIN_ROOT`) builds with an avin other than the installed one. Where the core
+count matters a program runs at 1, 4 and every core in both languages: avin under `AVIN_WORKERS`,
+Go under `GOMAXPROCS`.
 
 `run.zsh` times one warm-up and five runs per column (`BENCH_WARMUP`, `BENCH_RUNS`), keeping the raw
 hyperfine JSON in `results/raw-<date>/`.

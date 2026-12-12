@@ -85,62 +85,61 @@ go 1.89, go-tuned 1.97, crystal 1.71, crystal-tuned 1.62, rust 0.86.
 
 A second suite, in [concurrency/](concurrency/): six programs that time lightweight threads,
 idiomatic avin (`avin build -O2`) against idiomatic Go (`go build`), Go being the bar. Run
-**2026-12-11**, avin 0.0.48 candidate (sysl 0.19 port, `sysl019` at a8ec9d15) and Go 1.27.4, Apple
-M5 Pro (18 cores: 6 performance, 12 efficiency). Tables: [results/concurrency-2026-12-11.md](results/concurrency-2026-12-11.md)
-(JSON: [results/concurrency-2026-12-11.json](results/concurrency-2026-12-11.json); every measurement in
-[results/concurrency-raw-2026-12-11/](results/concurrency-raw-2026-12-11/)). Every answer was verified
-before timing; hyperfine 2, 1 warm-up and 5 runs, median; marshal `--exclusive --quiet-load auto`
-(load 5.3 at the start, 19.7 at the end, the end mostly `oha` itself on the same machine).
+**2026-12-12**, avin's `scheduler` branch at 5abe98d2 (on 0.0.48) and Go 1.27.4, Apple
+M5 Pro (18 cores: 6 performance, 12 efficiency). Tables: [results/concurrency-2026-12-12.md](results/concurrency-2026-12-12.md)
+(JSON: [results/concurrency-2026-12-12.json](results/concurrency-2026-12-12.json); every measurement in
+[results/concurrency-raw-2026-12-12/](results/concurrency-raw-2026-12-12/)). Every answer was verified
+before timing; hyperfine 2, 1 warm-up and 5 runs, median. **The machine was not quiet**: the run was
+not exclusive (load 13.8 at the start, 43.8 at the end), both languages timed in the one run, so the
+ratios hold better than the seconds, and Go's own times are up to half again what a quiet run gives
+(ring 2.47 s here, 1.62 s quiet).
 
-**avin has no setting for its worker count** (the scheduler takes `processors()`; no environment
-variable or call changes it), so avin runs at all 18 cores only; Go runs at 1, 4 and 18 through
-`GOMAXPROCS` where the core count matters.
+Both run at 1, 4 and 18 cores where the core count matters: avin through `AVIN_WORKERS`, Go through
+`GOMAXPROCS`.
 
-| program | size | avin (s) | go (s) | avin ÷ go | go@4 | go@1 |
+| program | size | avin (s) | go (s) | avin ÷ go | avin@4 / go@4 | avin@1 / go@1 |
 |---|---|---|---|---|---|---|
-| spawn: start and join threads | 1,000,000 | 6.107 | 0.223 | **27.4** | | |
-| ping-pong over rendezvous channels | 1,000,000 round trips | 1.993 | 0.173 | **11.5** | | |
-| ring: 10,000 threads pass a token | 10,000,123 hops | 44.085 | 1.617 | **27.3** | | |
-| fan-out/fan-in, 18 workers, ~1 µs each | 1,000,000 jobs | 1.496 | 0.407 | **3.7** | 0.303 | 0.917 |
-| mutex: 18 threads × 200,000 increments | 3,600,000 | 0.707 | 0.240 | **2.9** | 0.320 | 0.018 |
+| spawn: start and join threads | 1,000,000 | 1.017 | 0.328 | **3.1** | | |
+| ping-pong over rendezvous channels | 1,000,000 round trips | 0.186 | 0.209 | **0.89** | | |
+| ring: 10,000 threads pass a token | 10,000,123 hops | 5.389 | 2.465 | **2.2** | | |
+| fan-out/fan-in, 18 workers, ~1 µs each | 1,000,000 jobs | 0.750 | 0.459 | **1.6** | 0.527 / 0.402 | 1.046 / 0.976 |
+| mutex: 18 threads × 200,000 increments | 3,600,000 | 0.092 | 0.291 | **0.31** | 0.087 / 0.268 | 0.081 / 0.023 |
 
-Peak resident memory (MiB, avin / go): spawn 319.5 / 25.3, ring 192.8 / 34.4, the rest 11 / 5–6.
+Peak resident memory (MiB, avin / go): spawn 320.0 / 30.5, ring 193.3 / 33.5, the rest 11 / 5–6.
 
 http hello-world (`oha -z 10s`, 5 runs each, median; `avin.net.http.serve` with
 `maxConnections = 4096`, Go `net/http`):
 
 | connections | avin req/s | go req/s | avin p50 / p99 / p99.9 ms | go p50 / p99 / p99.9 ms | avin success |
 |---|---|---|---|---|---|
-| 64 | 79,438 | 123,574 | 0.68 / 2.21 / 2.79 | 0.50 / 1.17 / 1.48 | 100% |
-| 256 | 58,843 | 136,149 | 4.81 / 15.45 / 19.57 | 1.86 / 3.23 / 4.04 | 99.1% |
-| 1024 | 67,401 | 134,511 | 24.70 / 89.05 / 1101.30 | 7.56 / 10.30 / 12.39 | **41.5%** |
+| 64 | 69,552 | 94,055 | 0.47 / 4.98 / 28.81 | 0.32 / 5.56 / 10.26 | 100% |
+| 256 | 53,012 | 132,119 | 1.16 / 22.85 / 34.37 | 1.23 / 11.23 / 17.00 | 98.8% |
+| 1024 | 54,238 | 143,536 | 20.04 / 116.67 / 1111.71 | 6.61 / 24.48 / 40.83 | **47.4%** |
 
 ## FINDINGS
 
-- **Nowhere is avin within 10% of Go.** Closest: mutex 2.9×, fan-out 3.7×, http at 64 connections
-  0.64× Go's throughput. Furthest: spawn and ring, 27×; ping-pong 11.5×.
-- **The cost is in the kernel, waking and sleeping workers.** System time dwarfs user time in every
-  avin run that switches a lot: ring 166 s system against 35 s user (Go: 0.7 s), spawn 24.4 / 5.3,
-  fan-out 6.0 / 3.1, ping-pong 3.0 / 2.3. `sample` of each, in `results/concurrency-profile-*.txt`:
-  - **fan-out at 18 cores**: a worker spent 629 of 956 samples in `work_loop`'s `sysl_futex_wait`
-    (sleeping for work) and ~30 in `futex_wake`; the program's own arithmetic (`lambda#3`) and its
-    channel calls ~280, of which ~150 in `take_contended` (the locks of the channels and `sched`).
-    Workers are put to sleep and woken again for every hand-over instead of finding the next thread.
-  - **spawn**: the spawning thread spent 378 of its 781 samples in `make_ready`'s `futex_wake`, one
-    kernel wake of an idle worker per `spawn`; Go's `go` statement puts the goroutine on its own P's
-    run queue with no syscall. `__mmap` (stack reservation) is 150 samples of the whole process, minor.
-  - **ring**: the same picture, `__ulock_wait2`/`__ulock_wake` 16,600 of ~17,000 top-of-stack samples:
-    each hop goes through the one ready queue under `sched` and a futex wake of a sleeping worker.
-- **Reading:** one locked global ready queue plus wake-a-sleeping-worker-per-ready (`more_hands` →
-  `work.notify_one()`) makes every wake a syscall, and with 18 workers mostly asleep the wake chain
-  is wake latency end to end. Per-worker run queues with the woken thread run next on the waker's
-  worker (Go's `runnext`), spinning workers before sleeping, and stealing would remove most of it.
-  Go at 1 core is faster than avin at 18 on fan-out (0.92 s against 1.50 s) and on mutex (0.018 s against 0.71 s).
-- **http at 1024 connections fails 58% of requests** (`connection error` 330,892, `Connection reset
-  by peer` 68,185 in one run; the listen backlog is the system's 128 for both servers), and p99.9 is
-  1.1 s; at 256 it already fails 0.9%. A finding for the avin server, separate from the scheduler.
-- **spawn's peak memory is 12.6× Go's** (320 MiB for 1,000,000 threads alive at once).
+- **Ping-pong and the contended mutex are at or ahead of Go; fan-out is 1.1× to 1.6×; ring 2.2×
+  and spawn 3.1× are what is left.** The run of 2026-12-11, before the scheduler had a queue for
+  each worker ([results/concurrency-2026-12-11.md](results/concurrency-2026-12-11.md), a quiet
+  machine), had spawn and ring at 27×, ping-pong at 11.5×, fan-out at 3.7× and mutex at 2.9×.
+- **mutex on one worker is 3.6× Go** (0.081 s against 0.023 s): with nothing contended, `sample`
+  shows the closure each `update` makes and its deferred release beside the lock itself; not yet
+  taken apart further.
+- **ring**: about 540 ns a hop here against Go's 250. `sample` puts over a third of a worker's time
+  in the switch between threads and the first touch of the stack switched to: 10,000 threads, each
+  resumed on a stack in pages of its own that have left the caches since its last hop.
+- **spawn**: the thread that starts the threads is the limit. Of its time, a fifth goes waiting for
+  collections the other threads' allocation brings on, and the rest to the per-thread objects
+  (a joint, a `Thread`, its outcome, two closures). Whether the workers keep pace or threads not
+  yet run pile up was not measured; on one worker they do, and the peak is 410 to 570 MiB.
+- **spawn's peak memory is 10.5× Go's** (320 MiB for 1,000,000 threads joined at the end, about 320
+  bytes a thread). It does not move with `AVIN_GC_PERCENT`, so it is not garbage awaiting a
+  collection; what the 320 bytes are made of is not yet broken down.
+- **http at 1024 connections fails 53% of requests**, and p99.9 is 1.1 s; at 256 it already fails
+  1.2%. The same as on 2026-12-11 (58% and 0.9%): a finding for the avin server (the listen backlog
+  is the system's 128 for both servers), separate from the scheduler, which this branch did not
+  touch.
 
-To re-time avin against this baseline without re-timing Go:
-`zsh concurrency/scripts/run.zsh --langs avin` (through marshal, `--exclusive`), then compare
-`results/concurrency-<date>.json` with `results/concurrency-2026-12-11.json`.
+To re-time avin alone against saved Go numbers: `zsh concurrency/scripts/run.zsh --langs avin`
+(through marshal, `--exclusive`), then compare `results/concurrency-<date>.json` with an earlier one.
+On a machine that is not quiet, time both languages in one run, as here.
