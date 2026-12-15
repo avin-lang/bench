@@ -16,7 +16,8 @@ files it took from the Benchmarks Game keep their BSD-3 headers.
 copied from the sibling suite `sysl-lang/bench`, whose SOURCES.md records the archive file and every
 change for each of them. They are unchanged here.
 
-The avin programs, both forms, are written for this repository.
+The avin programs, both forms, are written for this repository. They and everything else not named
+above are under the ISC licence in [LICENSE](LICENSE).
 
 ## The work every program does
 
